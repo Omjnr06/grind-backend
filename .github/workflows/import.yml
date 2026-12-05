@@ -1,0 +1,32 @@
+name: import-legacy
+
+# Run ONCE by hand: copies the old bot's seen.json / seeded_sources.json / log.csv into Neon.
+# Refuses to run if the tables already have data.
+on:
+  workflow_dispatch: {}
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Old bot's state (Omjnr06/Grind @ bot-state)
+        uses: actions/checkout@v4
+        with:
+          repository: Omjnr06/Grind
+          ref: bot-state
+          path: legacy
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Import
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python -m scripts.import_legacy legacy
