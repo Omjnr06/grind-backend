@@ -1,0 +1,46 @@
+name: compare
+
+on:
+  schedule:
+    - cron: "30 6 * * *"       # daily, for the previous UTC day
+  workflow_dispatch:
+    inputs:
+      day:
+        description: "UTC day to compare (YYYY-MM-DD). Empty = yesterday."
+        required: false
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Old bot's state (Omjnr06/Grind @ bot-state)
+        uses: actions/checkout@v4
+        with:
+          repository: Omjnr06/Grind
+          ref: bot-state
+          path: old
+
+      - name: New engine's feed
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: feed
+          path: feed
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Compare
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          OPS_MUTE_UNTIL: ${{ vars.OPS_MUTE_UNTIL }}
+          DAY: ${{ inputs.day }}
+        run: python -m scripts.compare --old old --feed feed/open_roles.json ${DAY:+--day "$DAY"}

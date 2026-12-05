@@ -1,0 +1,17 @@
+| Company | Role | Location | Apply | Added |
+| --- | --- | --- | --- | --- |
+| Google | Software Engineering Intern, BS (Summer 2027) | Mountain View, CA (multiple US) | [apply](https://www.google.com/about/careers/applications/jobs/results/85564713261245126-software-engineering-intern/) | 2026-07-20 |
+| Netic | Software Engineer Intern, Agent Platform / Full Stack (2026-2027) | San Francisco, CA | [apply](https://jobs.ashbyhq.com/netic/b0ea7aab-8eea-4d31-96f9-278364180ae7) | 2026-07-16 |
+| Unison (GE Aerospace) | Engineering Intern (Summer 2027) 🛂 🇺🇸 | Jacksonville, FL | [apply](https://careers.geaerospace.com/global/en/job/GAOGAYGLOBALR5037097EXTERNALENGLOBAL/Unison-Engineering-Intern-Summer-2027) | 2026-07-16 |
+| Old Mission | Software Engineer Intern (Summer 2027, June Start) | Chicago, IL | [apply](https://job-boards.greenhouse.io/oldmissioncapital/jobs/7796180003) | 2026-07-15 |
+| CTGT | Software Engineering Intern / Research Intern, Interpretability (Summer 2027) | San Francisco, CA | [apply](https://www.ycombinator.com/companies/ctgt/jobs/b3hTkK4-software-engineering-intern-summer-2027) | 2026-06-27 |
+| Circleback | Software Engineering Intern (Summer 2027) 🛂 | San Francisco, CA | [apply](https://www.ycombinator.com/companies/circleback/jobs/QMpriul-software-engineering-intern-summer-2027) | 2026-06-16 |
+| Blue Origin | Software Developer Intern (Spring 2027) 🇺🇸 | Seattle, WA (multiple US) | [apply](https://blueorigin.wd5.myworkdayjobs.com/en-US/BlueOrigin/job/Greater-Seattle-Area/Spring-2027--Software-Developer-Internship---Undergraduate_R66216) | 2026-06-10 |
+| Blue Origin | Avionics Software Intern (Spring 2027) 🇺🇸 | Seattle, WA (multiple US) | [apply](https://blueorigin.wd5.myworkdayjobs.com/en-US/BlueOrigin/job/Greater-Seattle-Area/Spring-2027-Avionics-Software-Internship---Undergraduate_R66213) | 2026-06-10 |
+| Aquatic Capital | Software Engineer Intern (Summer 2027) | Chicago, IL | [apply](https://job-boards.greenhouse.io/aquaticcapitalmanagement/jobs/8489233002) | 2026-04-02 |
+| Aquatic Capital | Quantitative Researcher Intern (Summer 2027) | Chicago, IL | [apply](https://job-boards.greenhouse.io/aquaticcapitalmanagement/jobs/8489186002) | 2026-04-02 |
+| --- | --- | --- | --- |
+| --- | --- | --- |
+| Google | [Summer of Code](https://summerofcode.withgoogle.com/) | open-source, stipend, open to intl |
+| --- | --- | --- |
+| --- | --- |
