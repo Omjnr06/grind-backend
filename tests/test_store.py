@@ -29,7 +29,7 @@ class StoreTest(unittest.TestCase):
 
     def test_migrate_is_idempotent(self):
         self.db.migrate(self.conn)
-        self.assertEqual(self.count("schema_migrations"), 1)
+        self.assertEqual(self.count("schema_migrations"), len([f for f in os.listdir(self.db.MIGRATIONS) if f.endswith(".sql")]))
 
     def test_empty_database_means_first_run(self):
         self.assertIsNone(self.store.load_state())

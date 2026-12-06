@@ -3,6 +3,7 @@ import os
 import psycopg
 
 MIGRATIONS = os.path.join(os.path.dirname(__file__), "..", "db", "migrations")
+GRANTS = os.path.join(os.path.dirname(__file__), "..", "db", "grants.sql")
 
 
 def connect(url=None):
@@ -28,6 +29,8 @@ def migrate(conn):
             conn.execute(sql)
             conn.execute("insert into schema_migrations (version) values (%s)", (name,))
         print(f"[migrate] applied {name}")
+    with open(GRANTS, encoding="utf-8") as f, conn.transaction():
+        conn.execute(f.read())
 
 
 def main():

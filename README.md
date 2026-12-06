@@ -14,7 +14,7 @@ engine/            the engine
   config.py sources.py classify.py   copied unchanged from Grind/internship-alerts
   pipeline.py      main.py's decision logic, ported 1:1 with no I/O
   store.py         Postgres (PgStore) and in-memory (MemoryStore, tests) state
-  db.py            connection + migrations (db/migrations/*.sql)
+  db.py            connection + migrations (db/migrations/*.sql), then db/grants.sql
   run.py           one run: fetch -> decide -> commit -> out/open_roles.json
   notify.py        NOTIFY_MODE gate (Phase 1: off only)
   ops.py           [ops] alerts to ntfy, muted while today < OPS_MUTE_UNTIL
