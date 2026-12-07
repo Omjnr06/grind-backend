@@ -109,7 +109,7 @@ class ImportNotionTest(unittest.TestCase):
             page("trashed", link="https://x.com/t", archived=True),
         ]
         r = self.go(pages)
-        self.assertEqual(r["notes"], {"no_company": 1, "bad_link": 1, "status:OA": 1, "status:(blank)": 1, "duplicate_link": 1})
+        self.assertEqual(r["notes"], {"no_company": 1, "bad_link": 1, "status:OA": 1, "status:(blank)": 1, "duplicate_page": 1})
         ids = {x[0]: x for x in self.rows()}
         self.assertEqual(set(ids), {"badlink", "nodate", "dup-best"})
         self.assertIsNone(ids["badlink"][5])
@@ -117,6 +117,27 @@ class ImportNotionTest(unittest.TestCase):
         self.assertIn('"OA": 1', self.log)
         mapped = self.go(pages, status_map={"OA": "Applied", "(blank)": "Applied", "": "Applied"})
         self.assertEqual(mapped["counts"]["added"], 2)
+
+    def test_different_roles_sharing_one_careers_link_are_both_kept(self):
+        r = self.go([
+            page("swe", link="https://shopify.com/careers", role="Backend Intern", status="Applied"),
+            page("pm", link="https://www.shopify.com/careers/", role="Product Intern", status="Rejected"),
+            page("swe-again", link="https://shopify.com/careers", role="backend intern ", status="Interviewing"),
+        ])
+        self.assertEqual(r["notes"], {"duplicate_page": 1, "shared_link": 1})
+        rows = {x[0]: x for x in self.rows()}
+        self.assertEqual(set(rows), {"swe-again", "pm"})
+        self.assertEqual(rows["swe-again"][5], "shopify.com/careers", "furthest-along keeps the match key")
+        self.assertIsNone(rows["pm"][5])
+        link = self.conn.execute("select link from applications where notion_page_id = 'pm'").fetchone()[0]
+        self.assertEqual(link, "https://www.shopify.com/careers/", "its link is kept")
+        self.assertTrue(r["match"])
+        again = self.go([
+            page("swe", link="https://shopify.com/careers", role="Backend Intern", status="Applied"),
+            page("pm", link="https://www.shopify.com/careers/", role="Product Intern", status="Rejected"),
+            page("swe-again", link="https://shopify.com/careers", role="backend intern ", status="Interviewing"),
+        ])
+        self.assertEqual(again["counts"]["unchanged"], 2)
 
     def test_status_names_match_case_insensitively(self):
         self.go([page("p1", status="interviewing")])
