@@ -6,7 +6,7 @@ import collections
 import json
 import os
 
-from . import config, notify, ops, pipeline, sources
+from . import companies, config, notify, ops, pipeline, sources
 
 OUT_DIR = os.path.join(os.path.dirname(__file__), "..", "out")
 
@@ -16,6 +16,8 @@ def write_feed(open_roles, now, out_dir=OUT_DIR):
     path = os.path.join(out_dir, "open_roles.json")
     with open(path, "w", encoding="utf-8") as f:
         json.dump(pipeline.open_roles_payload(open_roles, now), f, indent=1)
+    with open(os.path.join(out_dir, "companies.json"), "w", encoding="utf-8") as f:
+        json.dump(companies.payload(now), f, indent=1)
     return path
 
 

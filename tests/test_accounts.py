@@ -143,6 +143,25 @@ class AccountsTest(unittest.TestCase):
         db.migrate(self.conn)
         self.assertEqual(len(self.as_user("A", "select * from applications")), 1)
 
+    def test_cleanup_removes_only_expired_and_long_removed_rows(self):
+        from scripts import cleanup
+        keep = self.add("A", "Keep")
+        undo = self.add("A", "RecentlyRemoved")
+        old = self.add("B", "LongRemoved")
+        self.conn.execute("update applications set archived_at = now() - interval '2 days' where id = %s", (undo,))
+        self.conn.execute("update applications set archived_at = now() - interval '31 days' where id = %s", (old,))
+        self.conn.execute("""insert into session (id, "expiresAt", token, "updatedAt", "userId") values
+            ('live', now() + interval '1 day', 'tl', now(), 'A'), ('dead', now() - interval '1 hour', 'td', now(), 'A')""")
+        self.conn.execute("""insert into verification (id, identifier, value, "expiresAt") values
+            ('v1', 'x', 'y', now() - interval '2 days'), ('v2', 'x', 'y', now() + interval '5 minutes')""")
+        self.conn.execute("""insert into "rateLimit" (id, key, count, "lastRequest") values
+            ('r1', 'r1', 1, 0), ('r2', 'r2', 1, (extract(epoch from now()) * 1000)::bigint)""")
+        counts = cleanup.cleanup(self.conn)
+        self.assertEqual(counts, {"applications": 1, "verification": 1, "session": 1, "rateLimit": 1})
+        left = {r[0] for r in self.conn.execute("select id from applications")}
+        self.assertEqual(left, {keep, undo})
+        self.assertEqual([r[0] for r in self.conn.execute("select id from session")], ["live"])
+
     def test_grants_are_reapplied_and_idempotent(self):
         from engine import db
         db.migrate(self.conn)
