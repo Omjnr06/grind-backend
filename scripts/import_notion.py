@@ -20,6 +20,7 @@ import urllib.request
 import psycopg
 
 from engine import db
+from engine.classify import norm_company
 from engine.sources import norm_url
 
 NOTION_VERSION = "2022-06-28"
@@ -124,16 +125,27 @@ def plan(pages, status_map):
             notes[problem] = notes.get(problem, 0) + 1
         if row:
             rows.append(row)
-    best = {}
-    for r in rows:  # same job link on two pages: keep the furthest-along status, then the latest date
-        if not r["url_key"]:
-            continue
-        cur = best.get(r["url_key"])
-        if cur is None or (RANK[r["status"]], -_day(r)) < (RANK[cur["status"]], -_day(cur)):
-            best[r["url_key"]] = r
-    keep = [r for r in rows if not r["url_key"] or best[r["url_key"]] is r]
-    if len(keep) < len(rows):
-        notes["duplicate_link"] = len(rows) - len(keep)
+    # Same link + same company + same role = the same application entered twice: keep the
+    # furthest-along status, then the latest date. Same link but a different company or role
+    # (a generic careers page) = different applications: keep both; only one can carry the
+    # link's match key, the others keep their link but won't match a board row.
+    groups = {}
+    for r in rows:
+        if r["url_key"]:
+            groups.setdefault(r["url_key"], []).append(r)
+    keep = [r for r in rows if not r["url_key"]]
+    for same_link in groups.values():
+        apps = {}
+        for r in same_link:
+            apps.setdefault((norm_company(r["company"]), (r["role"] or "").lower().strip()), []).append(r)
+        winners = [min(g, key=lambda r: (RANK[r["status"]], -_day(r))) for g in apps.values()]
+        if len(same_link) > len(winners):
+            notes["duplicate_page"] = notes.get("duplicate_page", 0) + len(same_link) - len(winners)
+        winners.sort(key=lambda r: (RANK[r["status"]], -_day(r)))
+        for extra in winners[1:]:
+            extra["url_key"] = None
+            notes["shared_link"] = notes.get("shared_link", 0) + 1
+        keep += winners
     return keep, notes
 
 
