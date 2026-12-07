@@ -18,4 +18,8 @@ begin
   grant select, insert, update, delete on
     "user", "session", "account", "verification", "rateLimit", user_settings, applications
     to app;
+  -- history is written only by the record_status trigger; the website just reads it
+  if to_regclass('public.application_events') is not null then
+    grant select on application_events to app;
+  end if;
 end $$;
