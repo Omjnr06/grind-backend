@@ -83,6 +83,18 @@ class RunTest(unittest.TestCase):
         self.assertEqual(len(feed["roles"]), len(res.open_roles))
         self.assertEqual(feed["counts"]["target"], sum(r["tier"] == "A" for r in res.open_roles))
 
+    def test_companies_file_lists_targets_with_every_name(self):
+        run.run(self.store(), helpers.fixture_text, now=helpers.LATER, out_dir=self.out)
+        with open(os.path.join(self.out, "companies.json")) as f:
+            data = json.load(f)
+        by_key = {t["key"]: t for t in data["targets"]}
+        from engine import config
+        self.assertEqual(set(by_key), set(config.TIER_A_TARGETS))
+        self.assertEqual(by_key["ibm"]["name"], "IBM")
+        self.assertIn("international business machines", by_key["ibm"]["match"])
+        self.assertIn("youtube", by_key["google"]["match"])
+        self.assertEqual(data["generated_at"], helpers.LATER)
+
 
 if __name__ == "__main__":
     unittest.main()
