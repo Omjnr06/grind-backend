@@ -22,4 +22,8 @@ begin
   if to_regclass('public.application_events') is not null then
     grant select on application_events to app;
   end if;
+  -- totals only (counts, never rows): the owner's stats page and the public case study
+  if to_regprocedure('public.grind_usage_stats()') is not null then
+    grant execute on function grind_usage_stats() to app;
+  end if;
 end $$;
