@@ -1,7 +1,8 @@
 import copy
 import os
+from unittest import mock
 
-from engine import pipeline, sources
+from engine import config, pipeline, sources
 
 HERE = os.path.dirname(__file__)
 FIXTURES = os.path.join(HERE, "fixtures", "sources")
@@ -18,8 +19,11 @@ def fixture_text(name, src=None):
     return _cache[name]
 
 
-def fixture_postings():
-    raw, errors = sources.fetch_all(fixture_text)
+def fixture_postings(legacy=True):
+    """The fixtures' postings. legacy=True drops what the old bot dropped (hardware), which is the
+    world the parity scenarios are built in; legacy=False is what the engine reads now."""
+    with mock.patch.object(config, "SKIP_CATEGORIES", config.LEGACY_SKIP_CATEGORIES if legacy else config.SKIP_CATEGORIES):
+        raw, errors = sources.fetch_all(fixture_text)
     assert not errors, errors
     return raw
 

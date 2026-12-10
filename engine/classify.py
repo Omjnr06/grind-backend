@@ -125,8 +125,18 @@ def is_intern_role(title, intern_list=False):
     return True
 
 
+_QUANT = re.compile(config.QUANT_TITLE)
+_TRADING = re.compile(config.TRADING_TITLE)
+_DATA = re.compile(config.DATA_TITLE)
+_HARDWARE = re.compile(config.HARDWARE_TITLE)
+_SOFTWARE = re.compile(config.SOFTWARE_TITLE)
+_ML_ENG = re.compile(config.ML_ENGINEERING_TITLE)
+
+
 def track_for(posting):
-    if posting.get("category") in config.PM_CATEGORIES:
+    """swe | pm | data | quant | hardware. The source's category decides first; titles fill the gaps."""
+    cat = posting.get("category") or ""
+    if cat in config.PM_CATEGORIES:
         return "pm"
     t = posting.get("title", "").lower()
     if _PM_EXPLICIT.search(t):
@@ -134,6 +144,19 @@ def track_for(posting):
     # "Software Engineer - Digital Product" is SWE; "Product Design Engineer" is PM.
     if _PM_LOOSE.search(t) and not _SWE_WORDS.search(t):
         return "pm"
+    if cat in config.HARDWARE_CATEGORIES:
+        return "hardware"
+    if cat in config.QUANT_CATEGORIES or _QUANT.search(t):  # "Quant Developer" is quant
+        return "quant"
+    if cat in config.DATA_CATEGORIES:
+        return "swe" if _ML_ENG.search(t) else "data"  # "ML Engineer" stays SWE
+    if _DATA.search(t) and not _SOFTWARE.search(t):  # "Software Engineer, Data Platform" stays SWE
+        return "data"
+    if cat in ("", "other"):
+        if _HARDWARE.search(t) and not _SOFTWARE.search(t):  # "Embedded Software Engineer" stays SWE
+            return "hardware"
+        if _TRADING.search(t) and not _SOFTWARE.search(t):
+            return "quant"
     return "swe"
 
 

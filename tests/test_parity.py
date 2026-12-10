@@ -9,7 +9,9 @@ import tempfile
 import types
 import unittest
 
-from engine import pipeline, sources
+from unittest import mock
+
+from engine import config, pipeline, sources
 from tests import helpers
 
 LEGACY = os.path.join(helpers.HERE, "legacy")
@@ -73,9 +75,20 @@ def run_legacy(state, seeded, now):
     return out_state, out_seeded, out_roles, log, fake.calls
 
 
+def _legacy_track(r):
+    if r.get("track") not in (None, "pm", "swe"):
+        r["track"] = "swe"
+    return r
+
+
 def run_new(state, seeded, now):
-    raw, errors = sources.fetch_all(helpers.fixture_text)
+    """The new engine with what it does beyond the old bot set aside: categories the old bot dropped are
+    dropped again, and the newer tracks (data/quant/hardware) read as the old bot's "swe"."""
+    with mock.patch.object(config, "SKIP_CATEGORIES", config.LEGACY_SKIP_CATEGORIES):
+        raw, errors = sources.fetch_all(helpers.fixture_text)
     res = pipeline.decide(raw, errors, copy.deepcopy(state), set(seeded) if seeded is not None else None, now)
+    for r in [*res.writes.values(), *res.open_roles]:
+        _legacy_track(r)
     new_state = copy.deepcopy(state or {})
     new_state.update(copy.deepcopy(res.writes))
     return res, new_state
@@ -87,6 +100,8 @@ def strip_last_seen(state):
 
 class ParityTest(unittest.TestCase):
     def check(self, state, seeded, now=helpers.LATER):
+        # scenario states are built by the new engine, so they carry the newer tracks too
+        state = None if state is None else {k: _legacy_track(dict(r)) for k, r in state.items()}
         old_state, old_seeded, old_roles, old_log, calls = run_legacy(copy.deepcopy(state), seeded, now)
         res, new_state = run_new(state, seeded, now)
 
@@ -105,7 +120,9 @@ class ParityTest(unittest.TestCase):
         self.assertEqual(any(n == "flood_summary" for n, _ in calls), res.should_notify and res.flood)
         # only changed keys are written, and every changed key is
         changed = {k for k, r in new_state.items() if k not in (state or {}) or (state or {})[k] != r}
-        self.assertEqual(set(res.writes), changed)
+        # Writes beyond that are records whose only change is a newer track (they re-tag themselves),
+        # which read the same once the tracks are mapped back.
+        self.assertEqual({k for k in res.writes if (state or {}).get(k) != new_state[k]}, changed)
         return res
 
     def test_first_ever_run(self):
@@ -159,7 +176,13 @@ class ParityTest(unittest.TestCase):
         res, after = run_new(state, seeded, helpers.LATER)
         res2 = self.check(after, res.seeded_after, "2026-12-05T18:30:00Z")
         self.assertFalse(res2.log_rows)
-        self.assertFalse(res2.writes, "a quiet run should write nothing")
+        # with the real tracks (not mapped back for the comparison), a second run writes nothing
+        raw = helpers.fixture_postings(legacy=False)
+        one = pipeline.decide(raw, {}, copy.deepcopy(state), set(seeded), helpers.LATER)
+        real = {**state, **one.writes}
+        two = pipeline.decide(raw, {}, real, one.seeded_after, "2026-12-05T18:30:00Z")
+        self.assertFalse(two.log_rows)
+        self.assertFalse(two.writes, "a quiet run should write nothing")
 
     def test_flood(self):
         state, seeded = helpers.scenario_state()
