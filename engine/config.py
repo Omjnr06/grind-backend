@@ -119,8 +119,26 @@ SOURCES = {
     },
 }
 
-SKIP_CATEGORIES = {"hardware", "hardware engineering"}
+# Hardware used to be dropped. It's kept now; LEGACY_SKIP_CATEGORIES marks what the old bot dropped, so
+# those roles can be added quietly the first time (see QUIET_SEED) instead of all arriving as "new".
+SKIP_CATEGORIES = set()
+LEGACY_SKIP_CATEGORIES = {"hardware", "hardware engineering"}
+QUIET_SEED = "category:hardware"  # goes in seeded_sources once those roles have been recorded once
+
+TRACKS = ("swe", "pm", "data", "quant", "hardware")
 PM_CATEGORIES = {"product", "product management"}
+# Category names as the sources spell them (lowercased). Simplify/vanshb03 and zshah differ.
+DATA_CATEGORIES = {"ai/ml/data", "data science, ai & machine learning", "data & ml/ai", "data science"}
+QUANT_CATEGORIES = {"quant", "quantitative finance"}
+HARDWARE_CATEGORIES = {"hardware", "hardware engineering"}
+# Titles. QUANT and DATA apply whatever the category says; HARDWARE and TRADING only when the source
+# gave no useful category. ML *engineering* stays SWE; data science/analysis/engineering and ML research are data.
+QUANT_TITLE = r"\bquant(itative|s)?\b"
+TRADING_TITLE = r"\btrad(er|ers|ing)\b"
+DATA_TITLE = r"data scien|data analy|data engineer|analytics|business intelligence|\bbi (analyst|developer)|(machine learning|\bml|\bai) research"
+HARDWARE_TITLE = r"hardware|embedded|firmware|\bfpga\b|\basic\b|\bvlsi\b|electrical|silicon|circuit|\bpcb\b|\banalog\b|\brf\b|chip design|semiconductor|mechatronic"
+SOFTWARE_TITLE = r"software|developer|\bswe\b|back[- ]?end|front[- ]?end|full[- ]?stack"
+ML_ENGINEERING_TITLE = SOFTWARE_TITLE + r"|machine learning engineer|\b(ml|ai) engineer|\bml ?ops\b|\bml infra|\bplatform"
 PM_TITLE_EXPLICIT = r"product manag|product owner|program manag|\btpm\b|\bapm\b"
 PM_TITLE_LOOSE = r"\bproduct\b"  # product analyst/designer/engineer/ops/marketing/intern...
 SWE_TITLE_WORDS = r"software|developer|\bswe\b|back[- ]?end|front[- ]?end|full[- ]?stack|machine learning|\bml\b|data scien|research"

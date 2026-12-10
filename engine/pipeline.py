@@ -4,8 +4,10 @@ decide() takes what the old bot read from seen.json / seeded_sources.json and
 returns what it would have written, logged and alerted. tests/test_parity.py runs
 the old main.py and this on the same inputs and requires identical results.
 
-Deliberate difference: records carry no per-run `last_seen` (nothing ever read it).
-Only keys whose record actually changed are returned in `writes`.
+Deliberate differences: records carry no per-run `last_seen` (nothing ever read it), and only keys
+whose record actually changed are returned in `writes`. Since tracks: roles the old bot dropped
+(hardware) are kept, and the first time they're seen they're recorded quietly, dated when the source
+says they were posted, rather than arriving all at once as new; test_parity compares with those set aside.
 """
 import datetime
 import re
@@ -42,6 +44,8 @@ def dedupe(postings):
             if p["is_open"]:
                 cur["open_sources"].add(p["source"])
             cur["is_open"] = cur["is_open"] or p["is_open"]
+            cur["quiet_new"] = cur.get("quiet_new", False) and p.get("quiet_new", False)
+            cur["posted"] = cur.get("posted") or p.get("posted")
             if len(p["location"]) > len(cur["location"]):
                 cur["location"] = p["location"]
             if not cur.get("season") and p.get("season"):
@@ -61,6 +65,8 @@ def dedupe(postings):
             rep["open_sources"] = cur["open_sources"] | p["open_sources"]
             rep["category"] = cur.get("category") or p.get("category") or ""
             rep["is_open"] = cur["is_open"] or p["is_open"]
+            rep["quiet_new"] = cur.get("quiet_new", False) and p.get("quiet_new", False)
+            rep["posted"] = cur.get("posted") or p.get("posted")
             if not rep.get("season") and p.get("season"):
                 rep["season"] = p["season"]
             by_content[ck] = rep
@@ -129,6 +135,11 @@ def decide(raw, errors, state, seeded, now):
         print(f"[seed] source {s} is new: recording its postings WITHOUT notifying")
 
     res = Result(seeding=seeding, postings=len(postings), seeded_after=seeded | (fetched - set(errors)))
+    quiet = config.QUIET_SEED not in seeded  # hardware hasn't been recorded yet: add it without alerting
+    if any(p.get("quiet_new") for p in postings):
+        if quiet:
+            print("[seed] hardware roles are new to the engine: recording them WITHOUT notifying")
+        res.seeded_after.add(config.QUIET_SEED)
 
     for p in postings:
         key = p["url_key"]
@@ -137,8 +148,11 @@ def decide(raw, errors, state, seeded, now):
         tier = classify.tier_for(p)
         p["track"] = classify.track_for(p)
         prev = next((state[k] for k in sorted(p["keys"]) if k in state), None)
+        hush = quiet and p.get("quiet_new", False)
+        # A quietly-added role is dated when its source says it was posted, so it doesn't top "newest".
+        first = ((prev or {}).get("first_seen")
+                 or (p.get("posted") if hush and p.get("posted") else None) or now)
         if p["is_open"] and tier in ("A", "B"):
-            prev_seen = (prev or {}).get("first_seen")
             res.open_roles.append({
                 "tier": tier,
                 "track": p["track"],
@@ -149,12 +163,12 @@ def decide(raw, errors, state, seeded, now):
                 "sponsorship": p.get("sponsorship") or "",
                 "source": p["source"],
                 "url": p["url"],
-                "first_seen": prev_seen or now,
+                "first_seen": first,
             })
         reopened = (bool(prev) and not prev.get("is_open", True) and p["is_open"]
                     and bool(p["open_sources"] & seeded))
         is_new = prev is None or reopened
-        alert = is_new and not seeding and bool(p["sources"] & seeded)
+        alert = is_new and not seeding and bool(p["sources"] & seeded) and not hush
 
         record = {
             "is_open": p["is_open"],
@@ -162,7 +176,7 @@ def decide(raw, errors, state, seeded, now):
             "track": p["track"],
             "company": p["company"],
             "title": p["title"],
-            "first_seen": (prev or {}).get("first_seen", now),
+            "first_seen": first,
         }
         if (prev or {}).get("seeded") or (prev is None and not alert):
             record["seeded"] = True

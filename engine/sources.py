@@ -29,9 +29,21 @@ def norm_url(u):
     return u
 
 
-def _posting(company, title, location, url, season, sponsorship, is_open, source, category=""):
+def _iso_from_epoch(v):
+    try:
+        ts = datetime.datetime.fromtimestamp(int(v), datetime.timezone.utc)
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+    if ts > datetime.datetime.now(datetime.timezone.utc):
+        return None
+    return ts.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _posting(company, title, location, url, season, sponsorship, is_open, source, category="", posted=None, quiet_new=False):
     src = config.SOURCES.get(source, {})
     return {
+        "posted": posted,  # when the source says it was posted (ISO), if it says
+        "quiet_new": quiet_new,  # the old bot dropped this one (only Simplify-style lists' hardware)
         "category": (category or "").strip().lower(),
         "intern_list": bool(src.get("intern_list")),
         "company": (company or "").strip(),
@@ -80,7 +92,8 @@ def parse_simplify_json(raw, source):
         out.append(_posting(
             e.get("company_name"), e.get("title"), " / ".join(locs),
             e.get("url"), season, e.get("sponsorship"),
-            e.get("active", True), source, category,
+            e.get("active", True), source, category, _iso_from_epoch(e.get("date_posted")),
+            category.strip().lower() in config.LEGACY_SKIP_CATEGORIES,
         ))
     return out
 
@@ -93,7 +106,7 @@ def parse_zshah_json(raw, source):
         out.append(_posting(
             e.get("company"), e.get("title"), e.get("location"),
             e.get("url"), e.get("season"), e.get("sponsorship"),
-            e.get("is_open", True), source,
+            e.get("is_open", True), source, e.get("category") or "",
         ))
     return out
 

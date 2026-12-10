@@ -50,6 +50,23 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(r["only_new"], ["x.com/3"])
         self.assertEqual([(k, d) for k, d, _, _ in r["field_diff"]], [("x.com/2", ["tier"])])
 
+    def test_newer_tracks_and_hardware_are_not_mismatches(self):
+        old = {"generated_at": "x", "roles": [
+            {"url": "https://x.com/1", "tier": "B", "track": "swe", "first_seen": "2026-12-06T10:00:00Z"},
+            {"url": "https://x.com/2", "tier": "B", "track": "swe", "first_seen": "2026-12-06T10:00:00Z"},
+            {"url": "https://x.com/3", "tier": "B", "track": "pm", "first_seen": "2026-12-06T10:00:00Z"}]}
+        new = {"generated_at": "x", "roles": [
+            {"url": "https://x.com/1", "tier": "B", "track": "data", "first_seen": "2026-12-06T10:00:00Z"},
+            {"url": "https://x.com/2", "tier": "B", "track": "quant", "first_seen": "2026-12-06T10:00:00Z"},
+            {"url": "https://x.com/3", "tier": "B", "track": "swe", "first_seen": "2026-12-06T10:00:00Z"},
+            {"url": "https://x.com/hw", "tier": "B", "track": "hardware", "first_seen": "2026-11-06T10:00:00Z"},
+            {"url": "https://x.com/new", "tier": "B", "track": "data", "first_seen": "2026-12-06T10:00:00Z"}]}
+        r = compare.compare_open_roles(old, new)
+        self.assertEqual(r["only_new"], ["x.com/new"])  # hardware is expected; a new data role still counts
+        self.assertEqual([(k, d) for k, d, _, _ in r["field_diff"]], [("x.com/3", ["track"])])  # pm -> swe is real
+        d = compare.compare_detections([], [{**det("hw", "10:00"), "track": "hardware"}, {**det("sw", "11:00"), "track": "data"}], DAY)
+        self.assertEqual([x["url_key"] for x in d["extra_in_new"]], ["sw"])
+
     def test_verdict(self):
         clean = compare.compare_detections([det("a", "10:00")], [det("a", "10:00")], DAY)
         health = {"runs": 96, "ok": 96, "failed": 0, "aborted": 0}

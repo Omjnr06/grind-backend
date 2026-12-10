@@ -28,7 +28,39 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(classify.track_for(posting(title="Technical Program Manager Intern")), "pm")
         self.assertEqual(classify.track_for(posting(title="Product Design Engineer Intern")), "pm")
         self.assertEqual(classify.track_for(posting(title="Software Engineer Intern")), "swe")
-        self.assertEqual(classify.track_for(posting(title="Data Science Intern")), "swe")
+        self.assertEqual(classify.track_for(posting(title="Data Science Intern")), "data")
+
+    def test_new_tracks(self):
+        cases = [
+            # (title, category, track)
+            ("Data Scientist Intern", "", "data"),
+            ("Data Analyst Co-op", "", "data"),
+            ("Data Engineer Intern", "software", "data"),
+            ("Software Engineer Intern, Data Platform", "", "swe"),
+            ("Software Engineer Intern, Data Platform", "ai/ml/data", "swe"),
+            ("Machine Learning Engineer Intern", "ai/ml/data", "swe"),
+            ("ML Engineer Intern", "", "swe"),
+            ("AI/ML Intern", "ai/ml/data", "data"),
+            ("Machine Learning Research Intern", "", "data"),
+            ("Research Intern - Machine Learning", "data & ml/ai", "data"),
+            ("Product Data Scientist Intern", "", "data"),
+            ("Quant Developer Intern", "software", "quant"),
+            ("Quantitative Researcher Intern", "", "quant"),
+            ("Summer Analyst", "quant", "quant"),
+            ("Trading Intern", "", "quant"),
+            ("Software Engineer Intern - Trading Systems", "", "swe"),
+            ("Quantum Computing Intern", "", "swe"),
+            ("Firmware Engineer Intern", "", "hardware"),
+            ("FPGA Design Intern", "", "hardware"),
+            ("Electrical Engineering Intern", "", "hardware"),
+            ("Embedded Software Engineer Intern", "", "swe"),
+            ("Software Engineer Intern", "hardware", "hardware"),
+            ("Product Manager Intern", "hardware", "pm"),
+            ("Software Engineer Intern", "software", "swe"),
+            ("Security Engineer Intern", "security", "swe"),
+        ]
+        for title, cat, want in cases:
+            self.assertEqual(classify.track_for(posting(title=title, category=cat)), want, f"{title} [{cat}]")
 
     def test_friend_region_whole_words(self):
         self.assertTrue(classify.is_friend_role(posting(location="San Jose, CA", source="earlycareers_eu")))

@@ -10,6 +10,9 @@ Checks
      track, first_seen within tolerance). Both are "now" snapshots, taken minutes apart.
   3. health: the new engine's runs that day.
 
+Since tracks, the new engine does more than the old bot on purpose: tracks beyond swe/pm read as
+"swe" here, and hardware roles only the new engine has (the old bot drops them) aren't mismatches.
+
 Writes a markdown report (stdout + the Actions run summary), stores it in shadow_reports,
 and sends an [ops] alert if anything didn't match.
 """
@@ -27,6 +30,16 @@ from engine.sources import norm_url
 TOL = dt.timedelta(minutes=45)
 OPEN_ROLES_DIFF_OK = 0.005   # snapshots are minutes apart, so allow 0.5% churn
 SAMPLE = 15
+
+
+def legacy_track(t):
+    """The old bot only knows swe and pm."""
+    return t if t in (None, "pm") else "swe"
+
+
+def only_new_engine(r):
+    """Roles the old bot never sees: it drops hardware."""
+    return r.get("track") == "hardware"
 
 
 def parse_ts(s):
@@ -68,7 +81,7 @@ def compare_detections(old_rows, new_rows, day, since=None):
             if m["tier"] != r["tier"]:
                 tier_diff.append((r, m))
     for r in filter(in_day, new_rows):
-        if partner(r, old_by) is None:
+        if partner(r, old_by) is None and not only_new_engine(r):
             extra.append(r)
     return {"old": sum(map(in_day, old_rows)), "new": sum(map(in_day, new_rows)), "matched": matched,
             "missed_by_new": missed, "extra_in_new": extra, "tier_mismatch": tier_diff}
@@ -78,11 +91,13 @@ def compare_open_roles(old_payload, new_payload):
     old = {norm_url(r["url"]): r for r in old_payload["roles"]}
     new = {norm_url(r["url"]): r for r in new_payload["roles"]}
     only_old = sorted(set(old) - set(new))
-    only_new = sorted(set(new) - set(old))
+    only_new = sorted(k for k in set(new) - set(old) if not only_new_engine(new[k]))
     field_diff = []
     for k in sorted(set(old) & set(new)):
         o, n = old[k], new[k]
-        diffs = [f for f in ("tier", "track") if o.get(f) != n.get(f)]
+        diffs = ["tier"] if o.get("tier") != n.get("tier") else []
+        if legacy_track(o.get("track")) != legacy_track(n.get("track")):
+            diffs.append("track")
         if abs(parse_ts(o["first_seen"]) - parse_ts(n["first_seen"])) > TOL:
             diffs.append("first_seen")
         if diffs:
@@ -152,9 +167,9 @@ def load_old_log(path, start, end):
 
 def load_new_detections(conn, start, end):
     cur = conn.execute(
-        "select url_key, ts, tier, company, title from detections "
+        "select url_key, ts, tier, company, title, track from detections "
         "where run_id is not null and ts >= %s and ts < %s", (start - TOL, end + TOL))
-    return [dict(zip(("url_key", "ts", "tier", "company", "title"), r)) for r in cur]
+    return [dict(zip(("url_key", "ts", "tier", "company", "title", "track"), r)) for r in cur]
 
 
 def first_run(conn):
