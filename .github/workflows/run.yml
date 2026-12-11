@@ -52,6 +52,19 @@ jobs:
           git commit -qm "feed: $(date -u +%FT%TZ)"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" feed
 
+      # The site caches the feed for up to 15 min; this tells it to fetch the new one now.
+      # Prints only counts and a timestamp (logs are public). Never fails the run.
+      - name: Refresh the board
+        if: hashFiles('out/open_roles.json') != ''
+        continue-on-error: true
+        env:
+          GRIND_REVALIDATE_SECRET: ${{ secrets.GRIND_REVALIDATE_SECRET }}
+        run: |
+          if [ -z "$GRIND_REVALIDATE_SECRET" ]; then echo "GRIND_REVALIDATE_SECRET not set; skipping"; exit 0; fi
+          curl -sS --fail-with-body --max-time 60 -X POST \
+            -H "Authorization: Bearer $GRIND_REVALIDATE_SECRET" \
+            https://www.magbadelojr.com/api/grind/revalidate
+
       - name: Ops alert on failure
         if: failure()
         env:
