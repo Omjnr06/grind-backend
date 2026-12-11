@@ -28,7 +28,7 @@ tests/             parity with the old bot (tests/legacy), run behaviour, compar
 ## Workflows
 | Workflow | When | What |
 |---|---|---|
-| `run` | every 15 min (cron-job.org dispatch, GitHub cron as backup) | migrate, run, force-push `out/open_roles.json` as the only commit on `feed` |
+| `run` | every 15 min (cron-job.org dispatch, GitHub cron as backup) | migrate, run, force-push `out/open_roles.json` as the only commit on `feed`, then tell the site to refresh (needs the `GRIND_REVALIDATE_SECRET` secret, same value as in Vercel) |
 | `compare` | daily 06:30 UTC, or by hand for a given day | old vs new; report in the run summary + `shadow_reports` |
 | `import-legacy` | once, by hand | old bot state -> Neon (refuses if tables have data) |
 | `ci` | every PR / push to main | all tests, with a real Postgres 17 |
