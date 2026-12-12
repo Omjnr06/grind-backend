@@ -1,0 +1,178 @@
+{
+ "version": 1,
+ "generated_at": "2026-12-12T21:30:35Z",
+ "targets": [
+  {
+   "key": "amazon",
+   "name": "Amazon",
+   "match": [
+    "amazon",
+    "amazon com",
+    "amazon web services",
+    "aws"
+   ]
+  },
+  {
+   "key": "apple",
+   "name": "Apple",
+   "match": [
+    "apple"
+   ]
+  },
+  {
+   "key": "bloomberg",
+   "name": "Bloomberg",
+   "match": [
+    "bloomberg"
+   ]
+  },
+  {
+   "key": "cockroach labs",
+   "name": "Cockroach Labs",
+   "match": [
+    "cockroach",
+    "cockroach labs",
+    "cockroachdb"
+   ]
+  },
+  {
+   "key": "databricks",
+   "name": "Databricks",
+   "match": [
+    "databricks"
+   ]
+  },
+  {
+   "key": "datadog",
+   "name": "Datadog",
+   "match": [
+    "datadog"
+   ]
+  },
+  {
+   "key": "disney",
+   "name": "Disney",
+   "match": [
+    "disney",
+    "disney streaming",
+    "hulu",
+    "walt disney"
+   ]
+  },
+  {
+   "key": "google",
+   "name": "Google",
+   "match": [
+    "alphabet",
+    "deepmind",
+    "google",
+    "youtube"
+   ]
+  },
+  {
+   "key": "ibm",
+   "name": "IBM",
+   "match": [
+    "ibm",
+    "international business machines"
+   ]
+  },
+  {
+   "key": "intuit",
+   "name": "Intuit",
+   "match": [
+    "intuit"
+   ]
+  },
+  {
+   "key": "meta",
+   "name": "Meta",
+   "match": [
+    "facebook",
+    "instagram",
+    "meta",
+    "meta platforms"
+   ]
+  },
+  {
+   "key": "microsoft",
+   "name": "Microsoft",
+   "match": [
+    "microsoft",
+    "msft"
+   ]
+  },
+  {
+   "key": "plaid",
+   "name": "Plaid",
+   "match": [
+    "plaid"
+   ]
+  },
+  {
+   "key": "ramp",
+   "name": "Ramp",
+   "match": [
+    "ramp"
+   ]
+  },
+  {
+   "key": "shopify",
+   "name": "Shopify",
+   "match": [
+    "shopify"
+   ]
+  },
+  {
+   "key": "spotify",
+   "name": "Spotify",
+   "match": [
+    "spotify"
+   ]
+  },
+  {
+   "key": "tesla",
+   "name": "Tesla",
+   "match": [
+    "tesla"
+   ]
+  },
+  {
+   "key": "tiktok",
+   "name": "TikTok",
+   "match": [
+    "bytedance",
+    "tiktok"
+   ]
+  },
+  {
+   "key": "unitedmasters",
+   "name": "UnitedMasters",
+   "match": [
+    "united masters",
+    "unitedmasters"
+   ]
+  },
+  {
+   "key": "visa",
+   "name": "Visa",
+   "match": [
+    "visa"
+   ]
+  },
+  {
+   "key": "waymo",
+   "name": "Waymo",
+   "match": [
+    "waymo"
+   ]
+  },
+  {
+   "key": "wealthsimple",
+   "name": "Wealthsimple",
+   "match": [
+    "wealthsimple"
+   ]
+  }
+ ]
+}
