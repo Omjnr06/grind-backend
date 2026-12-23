@@ -13,7 +13,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # GitHub's own schedule is only a backup for cron-job.org. If cron-job.org already ran in the last
+  # 12 minutes (the feed branch was just published), the backup run stops here and never wakes the
+  # database. Asks GitHub, not Neon.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - id: check
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh api "repos/${GITHUB_REPOSITORY}/commits/feed" --jq .commit.committer.date 2>/dev/null || true)
+          if [ -n "$last" ]; then
+            age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
+            if [ "$age" -lt 720 ]; then
+              echo "The feed was published ${age}s ago by the main trigger; skipping this backup run."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
   run:
+    needs: gate
+    if: needs.gate.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -26,18 +51,33 @@ jobs:
 
       - run: pip install -r requirements.txt
 
-      - name: Migrate database
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: python -m engine.db
+      # The engine's copy of the `seen` table from the last run, so it doesn't download the whole
+      # table from Neon every time (see engine/statecache.py). Missing or out of date is fine: the
+      # engine then reads the table instead. Kept in the Actions cache, never in the public repo.
+      - name: Restore the copy of seen
+        uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: engine-state-${{ github.run_id }}
+          restore-keys: engine-state-
 
+      # Migrations run inside the engine now, after the sources are fetched, so the database is
+      # awake for seconds instead of the whole run.
       - name: Run engine
         env:
+          GRIND_STATE_CACHE: state/seen.json.gz
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           NOTIFY_MODE: ${{ vars.NOTIFY_MODE }}
           OPS_MUTE_UNTIL: ${{ vars.OPS_MUTE_UNTIL }}
         run: python -m engine.run
+
+      - name: Save the copy of seen for the next run
+        if: hashFiles('state/seen.json.gz') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: state
+          key: engine-state-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Publish feed branch (one commit, replaced every run)
         if: hashFiles('out/open_roles.json') != ''

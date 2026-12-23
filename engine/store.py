@@ -42,11 +42,18 @@ class PgStore:
             "order by started_at desc limit 1").fetchone()
         return row[0] if row else None
 
-    def load_state(self):
-        """{url_key: record} like seen.json, or None if nothing has ever been recorded."""
+    def _version(self):
+        return self.conn.execute("select version from seen_version").fetchone()[0]
+
+    def _rows(self, keys=None):
+        """{url_key: record} like seen.json: the whole table, or just `keys`."""
         state = {}
+        sql = "select url_key, is_open, tier, track, company, title, first_seen, seeded from seen"
         with self.conn.cursor() as cur:
-            cur.execute("select url_key, is_open, tier, track, company, title, first_seen, seeded from seen")
+            if keys is None:
+                cur.execute(sql)
+            else:
+                cur.execute(sql + " where url_key = any(%s)", (list(keys),))
             for k, is_open, tier, track, company, title, first_seen, seeded in cur:
                 rec = {"is_open": is_open, "tier": tier, "company": company, "title": title,
                        "first_seen": iso(first_seen)}
@@ -55,7 +62,24 @@ class PgStore:
                 if seeded:
                     rec["seeded"] = True
                 state[k] = rec
-        return state or None
+        return state
+
+    def load_state(self, cache=None):
+        """{url_key: record} like seen.json, or None if nothing has ever been recorded.
+
+        cache: a copy saved by an earlier run (engine.statecache). It's used instead of downloading
+        the table only if its version still matches seen_version, i.e. nothing has touched `seen`
+        since; otherwise the table is read as before. Either way the answer is the same."""
+        with self.conn.transaction():
+            # one snapshot for the counter and the rows, so they can't disagree
+            self.conn.execute("set transaction isolation level repeatable read")
+            self.version = self._version()
+            if cache and cache.get("version") == self.version:
+                self.state, self.read_from = cache["state"], "cache"
+            else:
+                self.state, self.read_from = self._rows(), "database"
+        self.cache_after = None
+        return dict(self.state) or None
 
     def load_seeded(self):
         rows = self.conn.execute("select source from seeded_sources").fetchall()
@@ -64,6 +88,10 @@ class PgStore:
     def commit(self, run_id, result, now, finish):
         """Write everything a successful run produced, all-or-nothing."""
         with self.conn.transaction():
+            # Lock the counter: nobody else can change `seen` until this commits. If it moved since
+            # load_state, someone else changed `seen` in between, so this run's copy can't be kept.
+            before = self.conn.execute("select version from seen_version for update").fetchone()[0]
+            keep_copy = getattr(self, "version", None) == before and getattr(self, "state", None) is not None
             with self.conn.cursor() as cur:
                 cur.executemany(
                     """insert into seen (url_key, is_open, tier, track, company, title, first_seen, last_changed, seeded)
@@ -84,6 +112,13 @@ class PgStore:
                                %(location)s, %(season)s, %(sponsorship)s, %(source)s, %(url)s)""",
                     [{"run_id": run_id, **detection_row(p, t, now)} for p, t in result.log_rows])
             self.finish_run(run_id, "ok", **finish)
+            if keep_copy:
+                # Read back only the rows this run wrote (exactly as the database stored them), so
+                # the copy matches the table without downloading the rest of it.
+                self.state.update(self._rows(result.writes) if result.writes else {})
+                self.cache_after = {"version": self._version(), "state": self.state}
+            else:
+                self.cache_after = None
 
 
 class MemoryStore:
@@ -107,7 +142,7 @@ class MemoryStore:
         ok = [r for r in self.runs.values() if r["status"] == "ok" and r.get("source_counts")]
         return ok[-1]["source_counts"] if ok else None
 
-    def load_state(self):
+    def load_state(self, cache=None):
         return json.loads(json.dumps(self.state)) or None
 
     def load_seeded(self):
