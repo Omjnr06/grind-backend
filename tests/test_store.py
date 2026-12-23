@@ -56,6 +56,78 @@ class StoreTest(unittest.TestCase):
         statuses = [r[0] for r in self.conn.execute("select status from runs order by id")]
         self.assertEqual(statuses, ["ok", "ok", "ok"])
 
+    def _seed_scenario(self):
+        state, seeded = helpers.scenario_state()
+        res = pipeline.decide(helpers.fixture_postings(), {}, None, None, "2026-11-01T12:00:00Z")
+        res.writes, res.seeded_after, res.log_rows = copy.deepcopy(state), seeded, []
+        self.store.commit(self.store.start_run(helpers.NOW), res, helpers.NOW, finish={})
+        return state, seeded
+
+    def test_copy_of_seen_matches_the_database_and_is_used(self):
+        """Runs with the copy end exactly where runs without it do, and later runs don't download seen."""
+        from engine import statecache
+        from engine.store import MemoryStore, PgStore
+        state, seeded = self._seed_scenario()
+        mem = MemoryStore(copy.deepcopy(state), seeded)
+        path = os.path.join(self._tmp(), "state", "seen.json.gz")
+        reads = []
+        for now in (helpers.LATER, "2026-12-05T18:30:00Z", "2026-12-05T18:45:00Z"):
+            store = PgStore(self.conn)
+            real_rows = store._rows
+            def counting_rows(keys=None, real_rows=real_rows):
+                reads.append("all" if keys is None else len(keys))
+                return real_rows(keys)
+            store._rows = counting_rows
+            run.run(store, helpers.fixture_text, now=now, out_dir=self._tmp(), cache_path=path)
+            run.run(mem, helpers.fixture_text, now=now, out_dir=self._tmp())
+            saved = statecache.load(path)
+            fresh = PgStore(self.conn)
+            self.assertEqual(saved["state"], fresh.load_state())          # copy == table, exactly
+            self.assertEqual(saved["version"], fresh.version)
+            self.assertEqual(fresh.load_state(), mem.load_state())        # same outcome as before
+            self.assertEqual(store.read_from, "database" if now == helpers.LATER else "cache")
+        self.assertEqual(reads.count("all"), 1)  # the whole table was read once, on the first run
+
+    def test_out_of_date_copy_is_ignored(self):
+        from engine import statecache
+        from engine.store import PgStore
+        self._seed_scenario()
+        path = os.path.join(self._tmp(), "seen.json.gz")
+        run.run(PgStore(self.conn), helpers.fixture_text, now=helpers.LATER, out_dir=self._tmp(), cache_path=path)
+        key = next(iter(statecache.load(path)["state"]))
+        self.conn.execute("update seen set title = 'Changed by hand' where url_key = %s", (key,))
+        store = PgStore(self.conn)
+        state = store.load_state(statecache.load(path))
+        self.assertEqual(store.read_from, "database")
+        self.assertEqual(state[key]["title"], "Changed by hand")
+
+    def test_copy_is_dropped_if_seen_changes_during_a_run(self):
+        from engine import statecache
+        from engine.store import PgStore
+        self._seed_scenario()
+        path = os.path.join(self._tmp(), "seen.json.gz")
+        run.run(PgStore(self.conn), helpers.fixture_text, now=helpers.LATER, out_dir=self._tmp(), cache_path=path)
+        store = PgStore(self.conn)
+        real_load = store.load_state
+        def load_then_someone_else_writes(cache=None):
+            out = real_load(cache)
+            other = self.db.connect(URL)
+            other.execute("update seen set title = title || '!' where url_key = (select min(url_key) from seen)")
+            other.close()
+            return out
+        store.load_state = load_then_someone_else_writes
+        run.run(store, helpers.fixture_text, now="2026-12-05T18:30:00Z", out_dir=self._tmp(), cache_path=path)
+        self.assertIsNone(store.cache_after)
+        self.assertIsNone(statecache.load(path))
+
+    def test_broken_copy_file_means_no_copy(self):
+        from engine import statecache
+        path = os.path.join(self._tmp(), "seen.json.gz")
+        with open(path, "wb") as f:
+            f.write(b"not gzip")
+        self.assertIsNone(statecache.load(path))
+        self.assertIsNone(statecache.load(os.path.join(self._tmp(), "missing.json.gz")))
+
     def test_failed_commit_writes_nothing(self):
         res = pipeline.decide(helpers.fixture_postings(), {}, None, None, helpers.NOW)
         bad = dict(next(iter(res.writes.values())))
