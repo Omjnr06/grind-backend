@@ -44,3 +44,11 @@ jobs:
           OPS_MUTE_UNTIL: ${{ vars.OPS_MUTE_UNTIL }}
           DAY: ${{ inputs.day }}
         run: python -m scripts.compare --old old --feed feed/open_roles.json ${DAY:+--day "$DAY"}
+
+      # Direct sources, test mode: do companies' own boards show roles before the trackers? Totals only.
+      - name: Direct sources report
+        if: always()
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python -m scripts.direct_report --days 7

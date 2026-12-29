@@ -64,20 +64,15 @@ jobs:
       # Migrations run inside the engine now, after the sources are fetched, so the database is
       # awake for seconds instead of the whole run.
       - name: Run engine
+        id: engine
         env:
           GRIND_STATE_CACHE: state/seen.json.gz
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           NOTIFY_MODE: ${{ vars.NOTIFY_MODE }}
+          DIRECT_MODE: ${{ vars.DIRECT_MODE }}     # direct sources: test mode unless set to "off"
           OPS_MUTE_UNTIL: ${{ vars.OPS_MUTE_UNTIL }}
         run: python -m engine.run
-
-      - name: Save the copy of seen for the next run
-        if: hashFiles('state/seen.json.gz') != ''
-        uses: actions/cache/save@v4
-        with:
-          path: state
-          key: engine-state-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Publish feed branch (one commit, replaced every run)
         if: hashFiles('out/open_roles.json') != ''
@@ -104,6 +99,25 @@ jobs:
           curl -sS --fail-with-body --max-time 60 -X POST \
             -H "Authorization: Bearer $GRIND_REVALIDATE_SECRET" \
             https://www.magbadelojr.com/api/grind/revalidate
+
+      # Direct sources, test mode (engine/direct.py): read companies' own job boards, last, so it never
+      # delays alerts or the feed. No database access here at all (no DATABASE_URL); what it finds is
+      # written by the next run's engine step. Never fails the run.
+      - name: Check company job boards (test mode)
+        if: steps.engine.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          GRIND_STATE_CACHE: state/seen.json.gz
+          DIRECT_MODE: ${{ vars.DIRECT_MODE }}
+        run: python -m engine.direct
+
+      - name: Save the copy of seen for the next run
+        if: always() && steps.engine.outcome == 'success' && hashFiles('state/seen.json.gz') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: state
+          key: engine-state-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Ops alert on failure
         if: failure()

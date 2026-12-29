@@ -121,6 +121,23 @@ class PgStore:
                 self.cache_after = None
 
 
+    def record_direct(self, direct_rows, tracker_rows, marker):
+        """Direct-sources test mode: add new sightings (never update), then the first-check marker."""
+        with self.conn.transaction():
+            with self.conn.cursor() as cur:
+                cur.executemany(
+                    """insert into direct_sightings (ats_key, board, company, title, location, url, department,
+                                                     posted_at, first_seen, baseline)
+                       values (%(ats_key)s, %(board)s, %(company)s, %(title)s, %(location)s, %(url)s,
+                               %(department)s, %(posted_at)s, %(first_seen)s, %(baseline)s)
+                       on conflict (ats_key) do nothing""", direct_rows)
+                cur.executemany(
+                    """insert into tracker_sightings (ats_key, board, source, first_seen, baseline)
+                       values (%(ats_key)s, %(board)s, %(source)s, %(first_seen)s, %(baseline)s)
+                       on conflict (ats_key) do nothing""", tracker_rows)
+                cur.execute("insert into seeded_sources (source) values (%s) on conflict do nothing", (marker,))
+
+
 class MemoryStore:
     """Same interface, in memory. Used by tests."""
 
@@ -129,6 +146,7 @@ class MemoryStore:
         self.seeded = set(seeded or ())
         self.detections = []
         self.runs = {}
+        self.direct, self.tracker = {}, {}
 
     def start_run(self, now):
         run_id = len(self.runs) + 1
@@ -154,3 +172,10 @@ class MemoryStore:
         self.seeded |= result.seeded_after
         self.detections += [{"run_id": run_id, **detection_row(p, t, now)} for p, t in result.log_rows]
         self.finish_run(run_id, "ok", **finish)
+
+    def record_direct(self, direct_rows, tracker_rows, marker):
+        for r in direct_rows:
+            self.direct.setdefault(r["ats_key"], dict(r))
+        for r in tracker_rows:
+            self.tracker.setdefault(r["ats_key"], dict(r))
+        self.seeded.add(marker)
