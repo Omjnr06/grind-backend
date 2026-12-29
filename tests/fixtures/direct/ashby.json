@@ -1,0 +1,6 @@
+{"jobs": [
+ {"id": "a6f959cb-1076-40d5-bfd1-7293cc77826b", "title": "Paid Growth Lead, International", "location": "London, UK", "jobUrl": "https://jobs.ashbyhq.com/ramp/a6f959cb-1076-40d5-bfd1-7293cc77826b", "publishedAt": "2026-12-19T06:47:34.720+00:00", "employmentType": "FullTime", "department": "Marketing", "isListed": true},
+ {"id": "b0000000-0000-4000-8000-000000000001", "title": "Software Engineer Intern", "location": "New York, NY", "jobUrl": "https://jobs.ashbyhq.com/ramp/b0000000-0000-4000-8000-000000000001", "publishedAt": "2026-12-22T15:00:00.000+00:00", "employmentType": "Intern", "department": "Engineering", "isListed": true},
+ {"id": "b0000000-0000-4000-8000-000000000002", "title": "New Grad Software Engineer", "location": "New York, NY", "jobUrl": "https://jobs.ashbyhq.com/ramp/b0000000-0000-4000-8000-000000000002", "publishedAt": "2026-12-22T15:00:00.000+00:00", "employmentType": "FullTime", "department": "Engineering", "isListed": true},
+ {"id": "b0000000-0000-4000-8000-000000000003", "title": "Finance Intern", "location": "New York, NY", "jobUrl": "https://jobs.ashbyhq.com/ramp/b0000000-0000-4000-8000-000000000003", "publishedAt": "2026-12-22T15:00:00.000+00:00", "employmentType": "Intern", "department": "Finance", "isListed": false}
+]}

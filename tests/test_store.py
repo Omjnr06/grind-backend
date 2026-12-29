@@ -3,6 +3,7 @@
 import copy
 import os
 import unittest
+import unittest.mock
 
 from engine import pipeline, run, sources
 from tests import helpers
@@ -118,7 +119,7 @@ class StoreTest(unittest.TestCase):
         store.load_state = load_then_someone_else_writes
         run.run(store, helpers.fixture_text, now="2026-12-05T18:30:00Z", out_dir=self._tmp(), cache_path=path)
         self.assertIsNone(store.cache_after)
-        self.assertIsNone(statecache.load(path))
+        self.assertIsNone(statecache.load(path)["version"])  # the seen copy is marked untrusted
 
     def test_broken_copy_file_means_no_copy(self):
         from engine import statecache
@@ -127,6 +128,34 @@ class StoreTest(unittest.TestCase):
             f.write(b"not gzip")
         self.assertIsNone(statecache.load(path))
         self.assertIsNone(statecache.load(os.path.join(self._tmp(), "missing.json.gz")))
+
+    def test_direct_sightings_and_report(self):
+        """Test-mode sightings are only ever added, and the report's lead times come out right."""
+        from scripts import direct_report
+        t0 = "2026-12-28T12:00:00Z"
+        row = lambda k, when, baseline=False: {  # noqa: E731
+            "ats_key": k, "board": "greenhouse/x", "company": "X", "title": "SWE Intern", "location": "",
+            "url": "https://x", "department": None, "posted_at": None, "first_seen": when, "baseline": baseline}
+        trow = lambda k, when, board="greenhouse/x", baseline=False: {  # noqa: E731
+            "ats_key": k, "board": board, "source": "simplify", "first_seen": when, "baseline": baseline}
+        self.store.record_direct(
+            [row("greenhouse:1", t0), row("greenhouse:2", t0), row("greenhouse:3", "2026-12-28T15:00:00Z"),
+             row("greenhouse:4", t0), row("greenhouse:9", t0, baseline=True)],
+            [trow("greenhouse:1", "2026-12-28T18:00:00Z"), trow("greenhouse:2", "2026-12-28T14:00:00Z"),
+             trow("greenhouse:3", "2026-12-28T14:00:00Z"), trow("greenhouse:5", t0),
+             trow("greenhouse:6", t0, board=None), trow("greenhouse:9", "2026-12-29T00:00:00Z", baseline=True)],
+            "direct:v1")
+        # adding again never overwrites (first sighting wins)
+        self.store.record_direct([row("greenhouse:1", "2026-12-29T00:00:00Z")], [], "direct:v1")
+        self.assertEqual(self.count("direct_sightings"), 5)
+        self.assertIn("direct:v1", self.store.load_seeded())
+        with unittest.mock.patch.object(direct_report, "SQL", direct_report.SQL.replace("now()", "'2026-12-30'::timestamptz")):
+            r = direct_report.report(self.conn, 7)
+        self.assertEqual((r["both_saw"], r["board_first"], r["tracker_first"]), (3, 2, 1))
+        self.assertAlmostEqual(r["median_lead_h"], 2.0)    # leads of 6 h, 2 h and -1 h
+        self.assertEqual(r["only_on_boards"], 1)           # greenhouse:4
+        self.assertEqual(r["only_on_trackers"], 1)         # greenhouse:5 (6 has no known board)
+        self.assertIn("median 2.0 h", direct_report.render(r, 7))
 
     def test_failed_commit_writes_nothing(self):
         res = pipeline.decide(helpers.fixture_postings(), {}, None, None, helpers.NOW)

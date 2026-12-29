@@ -130,6 +130,18 @@ QUIET_SEED = "category:hardware"  # goes in seeded_sources once those roles have
 # quietly instead of announcing hundreds of known roles as new. Goes in seeded_sources after that run.
 KEYS_SEED = "keys:v2"
 
+# Direct sources (engine/direct.py), test mode only. Boards are found from the trackers' links; these are
+# read too because they're target companies, even when no tracker links to their board yet.
+DIRECT_PINNED = {
+    "greenhouse/databricks": "Databricks",
+    "greenhouse/datadog": "Datadog",
+    "greenhouse/waymo": "Waymo",
+    "greenhouse/cloudflare": "Cloudflare",
+    "greenhouse/deliveroo": "Deliveroo",
+    "ashby/ramp": "Ramp",
+    "lever/palantir": "Palantir",
+}
+
 TRACKS = ("swe", "pm", "data", "quant", "hardware")
 PM_CATEGORIES = {"product", "product management"}
 # Category names as the sources spell them (lowercased). Simplify/vanshb03 and zshah differ.
