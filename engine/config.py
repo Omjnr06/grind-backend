@@ -125,6 +125,11 @@ SKIP_CATEGORIES = set()
 LEGACY_SKIP_CATEGORIES = {"hardware", "hardware engineering"}
 QUIET_SEED = "category:hardware"  # goes in seeded_sources once those roles have been recorded once
 
+# Dec 2026: role keys started keeping the job id from the query string (sources.norm_url). Roles that
+# were recorded under their old key get a new one, so the first clean run after the switch records them
+# quietly instead of announcing hundreds of known roles as new. Goes in seeded_sources after that run.
+KEYS_SEED = "keys:v2"
+
 TRACKS = ("swe", "pm", "data", "quant", "hardware")
 PM_CATEGORIES = {"product", "product management"}
 # Category names as the sources spell them (lowercased). Simplify/vanshb03 and zshah differ.

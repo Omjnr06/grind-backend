@@ -37,10 +37,13 @@ def dedupe(postings):
         cur = merged.get(k)
         if cur is None:
             p["keys"], p["sources"] = {k}, {p["source"]}
+            p["legacy_keys"] = {p["legacy_key"]} if p.get("legacy_key") else set()
             p["open_sources"] = {p["source"]} if p["is_open"] else set()
             merged[k] = p
         else:
             cur["sources"].add(p["source"])
+            if p.get("legacy_key"):
+                cur["legacy_keys"].add(p["legacy_key"])
             if p["is_open"]:
                 cur["open_sources"].add(p["source"])
             cur["is_open"] = cur["is_open"] or p["is_open"]
@@ -61,6 +64,7 @@ def dedupe(postings):
         else:
             rep = cur if cur["url_key"] <= p["url_key"] else p
             rep["keys"] = cur["keys"] | p["keys"]
+            rep["legacy_keys"] = cur["legacy_keys"] | p["legacy_keys"]
             rep["sources"] = cur["sources"] | p["sources"]
             rep["open_sources"] = cur["open_sources"] | p["open_sources"]
             rep["category"] = cur.get("category") or p.get("category") or ""
@@ -140,6 +144,12 @@ def decide(raw, errors, state, seeded, now):
         if quiet:
             print("[seed] hardware roles are new to the engine: recording them WITHOUT notifying")
         res.seeded_after.add(config.QUIET_SEED)
+    # New role keys (sources.norm_url): a role known under its old key is recorded quietly, once.
+    # The marker is only set after a run where every source answered, so a source that was down
+    # during the switch still gets its known roles recorded quietly when it comes back.
+    rekeying = not seeding and config.KEYS_SEED not in seeded
+    if config.KEYS_SEED not in seeded and not errors:
+        res.seeded_after.add(config.KEYS_SEED)
 
     for p in postings:
         key = p["url_key"]
@@ -149,8 +159,14 @@ def decide(raw, errors, state, seeded, now):
         p["track"] = classify.track_for(p)
         prev = next((state[k] for k in sorted(p["keys"]) if k in state), None)
         hush = quiet and p.get("quiet_new", False)
+        # Known under its old key: same role, new key. Recorded quietly, keeping the old date.
+        old = None
+        if prev is None and rekeying:
+            old = next((state[k] for k in sorted(p.get("legacy_keys", ())) if k in state), None)
+            hush = hush or old is not None
         # A quietly-added role is dated when its source says it was posted, so it doesn't top "newest".
-        first = ((prev or {}).get("first_seen")
+        # A re-keyed role keeps the date it was first seen under its old key.
+        first = ((prev or {}).get("first_seen") or (old or {}).get("first_seen")
                  or (p.get("posted") if hush and p.get("posted") else None) or now)
         if p["is_open"] and tier in ("A", "B"):
             res.open_roles.append({

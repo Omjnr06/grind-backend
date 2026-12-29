@@ -184,6 +184,50 @@ class ParityTest(unittest.TestCase):
         self.assertFalse(two.log_rows)
         self.assertFalse(two.writes, "a quiet run should write nothing")
 
+    def _state_under_old_keys(self):
+        """The scenario as it was recorded before Dec 2026, when keys dropped the whole query string."""
+        with mock.patch.object(sources, "norm_url", sources.norm_url_v1):
+            state, seeded = helpers.scenario_state()
+        return state, set(seeded) - {config.KEYS_SEED}
+
+    def test_switch_to_new_keys_is_quiet(self):
+        """The key change must not re-announce known roles, in the old bot or the engine (check() runs
+        both), and roles that hid behind one shared key (6 MongoDB roles in the fixtures) come back."""
+        state, seeded = self._state_under_old_keys()
+        res = self.check(state, seeded)
+        rekeyed = [p for p in pipeline.dedupe(helpers.fixture_postings())
+                   if not p["keys"] & state.keys() and p["legacy_keys"] & state.keys()]
+        self.assertGreaterEqual(len(rekeyed), 5, "the fixtures should exercise the switch")
+        rekeyed_keys = set().union(*(p["keys"] for p in rekeyed))
+        self.assertFalse([p for p, _ in res.log_rows if p["keys"] & rekeyed_keys], "a known role alerted again")
+        for k in rekeyed_keys & res.writes.keys():
+            rec = res.writes[k]
+            self.assertTrue(rec.get("seeded"))
+            self.assertLess(rec["first_seen"], helpers.LATER, "a re-keyed role lost its first-seen date")
+        mongo = {r["url"] for r in res.open_roles if "mongodb.com/careers/job" in r["url"]}
+        self.assertGreater(len(mongo), 1, "MongoDB's roles should no longer collapse into one")
+        self.assertIn(config.KEYS_SEED, res.seeded_after)
+
+    def test_after_the_switch_new_roles_on_shared_pages_alert(self):
+        state, seeded = self._state_under_old_keys()
+        raw = helpers.fixture_postings()
+        one = pipeline.decide(raw, {}, copy.deepcopy(state), set(seeded), helpers.LATER)
+        after = {**state, **one.writes}
+        mongo_keys = sorted(k for k in after if k.startswith("mongodb.com/careers/job?"))
+        self.assertTrue(mongo_keys)
+        del after[mongo_keys[0]]  # as if MongoDB had just posted it
+        two = pipeline.decide(raw, {}, after, one.seeded_after, "2026-12-05T18:30:00Z")
+        self.assertEqual([p["url_key"] for p, _ in two.log_rows if p["url_key"].startswith("mongodb")],
+                         [mongo_keys[0]])
+
+    def test_switch_waits_for_every_source(self):
+        """If a source is down during the switch, the marker isn't set, so its known roles are still
+        recorded quietly when it comes back instead of alerting."""
+        state, seeded = self._state_under_old_keys()
+        res = pipeline.decide(helpers.fixture_postings(), {"zshah101": "down"}, copy.deepcopy(state),
+                              set(seeded), helpers.LATER)
+        self.assertNotIn(config.KEYS_SEED, res.seeded_after)
+
     def test_flood(self):
         state, seeded = helpers.scenario_state()
         for k in list(state)[: len(state) // 2]:

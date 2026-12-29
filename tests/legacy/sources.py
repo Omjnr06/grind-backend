@@ -21,12 +21,42 @@ def _fetch_text(src):
         raise
 
 
-def norm_url(u):
+# Query parameters that name the job itself. Many careers sites share one page for every role and
+# put the job's id after the "?" (careers.ibm.com/.../JobDetail?jobId=128497), so dropping the whole
+# query merged every role at those companies into one. Same rule as grind-backend engine/sources.py.
+JOB_ID_PARAMS = frozenset({
+    "gh_jid", "jobid", "job_id", "jid", "job", "id", "token",
+    "opportunityid", "requisitionid", "reqid", "req", "postingid",
+})
+
+
+def norm_url_v1(u):
+    """The key before Dec 2026, kept only to recognise roles recorded under it (config.KEYS_SEED)."""
     if not u:
         return ""
     u = u.strip().split("#")[0].split("?")[0]
     u = re.sub(r"^https?://(www\.)?", "", u.lower()).rstrip("/")
     return u
+
+
+def norm_url(u):
+    """Lowercase, no scheme/www/fragment/trailing slash, plus only the query values that identify the
+    job and aren't already in the path."""
+    base = norm_url_v1(u)
+    if not base:
+        return ""
+    no_fragment = u.strip().split("#")[0]
+    if "?" not in no_fragment:
+        return base
+    query = no_fragment.split("?", 1)[1].lower()
+    in_path = set(re.split(r"[^a-z0-9]+", base.split("/", 1)[1] if "/" in base else ""))
+    keep = set()
+    for part in query.split("&"):
+        name, sep, value = part.partition("=")
+        if not sep or not value or name not in JOB_ID_PARAMS or value in in_path:
+            continue
+        keep.add(f"{name}={value}")
+    return base + "?" + "&".join(sorted(keep)) if keep else base
 
 
 def _posting(company, title, location, url, season, sponsorship, is_open, source, category=""):
@@ -39,6 +69,7 @@ def _posting(company, title, location, url, season, sponsorship, is_open, source
         "location": (location or "").strip(),
         "url": (url or "").strip(),
         "url_key": norm_url(url),
+        "legacy_key": norm_url_v1(url),
         "season": (season or "").strip(),
         "sponsorship": (sponsorship or "").strip(),
         "is_open": bool(is_open),

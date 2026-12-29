@@ -128,6 +128,11 @@ SWE_TITLE_WORDS = r"software|developer|\bswe\b|back[- ]?end|front[- ]?end|full[-
 ROLE_EXCLUDE_EXCEPTIONS = r"(product|program)\s+manag\w*"
 
 SEEDED_FILE = "seeded_sources.json"
+# Dec 2026: role keys started keeping the job id from the query string (sources.norm_url). Roles known
+# under their old key are recorded quietly on the first clean run after the switch, then this marker
+# goes in seeded_sources.json.
+KEYS_SEED = "keys:v2"
+
 FLOOD_LIMIT = 80  
 NTFY_FRIENDS_TOPIC = os.environ.get("NTFY_FRIENDS_TOPIC") or "Omjnr-06-internship-grind-friends"
 NTFY_FRIENDS_PM_TOPIC = os.environ.get("NTFY_FRIENDS_PM_TOPIC") or "Omjnr-06-internship-grind-friends-pm"
