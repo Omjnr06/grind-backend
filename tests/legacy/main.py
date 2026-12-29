@@ -54,10 +54,13 @@ def dedupe(postings):
         cur = merged.get(k)
         if cur is None:
             p["keys"], p["sources"] = {k}, {p["source"]}
+            p["legacy_keys"] = {p["legacy_key"]} if p.get("legacy_key") else set()
             p["open_sources"] = {p["source"]} if p["is_open"] else set()
             merged[k] = p
         else:
             cur["sources"].add(p["source"])
+            if p.get("legacy_key"):
+                cur["legacy_keys"].add(p["legacy_key"])
             if p["is_open"]:
                 cur["open_sources"].add(p["source"])
             cur["is_open"] = cur["is_open"] or p["is_open"]
@@ -76,6 +79,7 @@ def dedupe(postings):
         else:
             rep = cur if cur["url_key"] <= p["url_key"] else p
             rep["keys"] = cur["keys"] | p["keys"]
+            rep["legacy_keys"] = cur["legacy_keys"] | p["legacy_keys"]
             rep["sources"] = cur["sources"] | p["sources"]
             rep["open_sources"] = cur["open_sources"] | p["open_sources"]
             rep["category"] = cur.get("category") or p.get("category") or ""
@@ -152,6 +156,9 @@ def main():
     for s in sorted(fetched - seeded):
         print(f"[seed] source {s} is new: recording its postings WITHOUT notifying")
 
+    # A role known under its old key (before the job id was kept) is recorded quietly, once.
+    rekeying = not seeding and config.KEYS_SEED not in seeded
+
     a_new, b_new, log_rows, open_roles = [], [], [], []
 
     for p in postings:
@@ -161,8 +168,11 @@ def main():
         tier = classify.tier_for(p)
         p["track"] = classify.track_for(p)
         prev = next((state[k] for k in sorted(p["keys"]) if k in state), None)
+        old = None
+        if prev is None and rekeying:
+            old = next((state[k] for k in sorted(p.get("legacy_keys", ())) if k in state), None)
         if p["is_open"] and tier in ("A", "B"):
-            prev_seen = (prev or {}).get("first_seen")
+            prev_seen = (prev or {}).get("first_seen") or (old or {}).get("first_seen")
             open_roles.append({
                 "tier": tier,
                 "track": p["track"],
@@ -178,7 +188,7 @@ def main():
         reopened = (bool(prev) and not prev.get("is_open", True) and p["is_open"]
                     and bool(p["open_sources"] & seeded))
         is_new = prev is None or reopened
-        alert = is_new and not seeding and bool(p["sources"] & seeded)
+        alert = is_new and not seeding and bool(p["sources"] & seeded) and old is None
 
         record = {
             "is_open": p["is_open"],
@@ -186,7 +196,7 @@ def main():
             "track": p["track"],
             "company": p["company"],
             "title": p["title"],
-            "first_seen": (prev or {}).get("first_seen", now),
+            "first_seen": (prev or {}).get("first_seen") or (old or {}).get("first_seen") or now,
             "last_seen": now,
         }
         if (prev or {}).get("seeded") or (prev is None and not alert):
@@ -202,7 +212,8 @@ def main():
                 b_new.append(p)
 
     save_state(state)
-    save_seeded(seeded | (fetched - set(errors)))
+    switched = {config.KEYS_SEED} if config.KEYS_SEED not in seeded and not errors else set()
+    save_seeded(seeded | (fetched - set(errors)) | switched)
     write_open_roles(open_roles, now)
 
     if seeding:

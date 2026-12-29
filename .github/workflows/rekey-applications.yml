@@ -1,0 +1,38 @@
+name: rekey-applications
+
+# One-off (Dec 2026): updates saved applications to the new role key that keeps job ids from links
+# (scripts/rekey_applications.py). Dry run unless "apply" is ticked. Logs show counts only.
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Write to the database (unticked = dry run, nothing written)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rekey-applications
+  cancel-in-progress: false
+
+jobs:
+  rekey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Re-key applications
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          APPLY: ${{ inputs.apply }}
+        run: python -m scripts.rekey_applications
