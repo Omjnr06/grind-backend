@@ -1,6 +1,8 @@
 import os
 
-NTFY_TOPIC = os.environ.get("NTFY_TOPIC") or "Omjnr-06-internship-grind"
+# Only ever from the NTFY_TOPIC secret: anyone who knows the name can read the alerts, so it is
+# never written in this public repo.
+NTFY_TOPIC = (os.environ.get("NTFY_TOPIC") or "").strip()
 NTFY_SERVER = "https://ntfy.sh"
 
 TIER_A_TARGETS = {
